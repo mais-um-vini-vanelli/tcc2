@@ -1,6 +1,8 @@
 @tool
 class_name Form extends VBoxContainer
 
+signal edited
+
 var node: SceneObject
 
 var _sync: Array[Callable] = []
@@ -32,7 +34,7 @@ func bind(control: Node, object: Object, property: NodePath) -> void:
 
 		field.value = object.get_indexed(property)
 		field.value_changed.connect(func(v: float):
-			object.set_indexed(property, int(v) if field.rounded else v))
+			_write(object, property, int(v) if field.rounded else v))
 		_sync.append(func():
 			if not field.editing():
 				field.value = object.get_indexed(property))
@@ -40,19 +42,19 @@ func bind(control: Node, object: Object, property: NodePath) -> void:
 	elif control is PropsCheckBox:
 		var box := control as PropsCheckBox
 		box.value = object.get_indexed(property)
-		box.toggled.connect(func(on: bool): object.set_indexed(property, on))
+		box.toggled.connect(func(on: bool): _write(object, property, on))
 		_sync.append(func(): box.value = object.get_indexed(property))
 
 	elif control is PropsOptionButton:
 		var menu := control as PropsOptionButton
 		menu.selected = object.get_indexed(property)
-		menu.item_selected.connect(func(i: int): object.set_indexed(property, i))
+		menu.item_selected.connect(func(i: int): _write(object, property, i))
 		_sync.append(func(): menu.selected = object.get_indexed(property))
 
 	elif control is PropsColorPickerButton:
 		var color_button := control as PropsColorPickerButton
 		color_button.color = object.get_indexed(property)
-		color_button.color_changed.connect(func(c: Color): object.set_indexed(property, c))
+		color_button.color_changed.connect(func(c: Color): _write(object, property, c))
 		_sync.append(func(): color_button.color = object.get_indexed(property))
 
 	else:
@@ -90,7 +92,7 @@ func asset_picker(source: Row, index: Row, object: Object, property: NodePath,
 		index.visible = source.visible and siblings.size() > 1
 
 	index_button.item_selected.connect(func(at: int):
-		object.set_indexed(property, index_button.get_item_id(at)))
+		_write(object, property, index_button.get_item_id(at)))
 
 	source_button.path_selected.connect(func(path: String):
 		var scene: SceneRoot = node.find_scene() if node != null else null
@@ -103,13 +105,17 @@ func asset_picker(source: Row, index: Row, object: Object, property: NodePath,
 			if kind == SceneAssets.Kind.IMAGE else Import.meshes(path, assets)
 
 		if index_ >= 0:
-			object.set_indexed(property, index_)
+			_write(object, property, index_)
 			show_.call())
 
 	show_.call()
 	_sync.append(show_)
 
 	return show_
+
+func _write(object: Object, property: NodePath, value: Variant) -> void:
+	object.set_indexed(property, value)
+	edited.emit()
 
 func _holds(object: Object, property: NodePath) -> bool:
 	if object.get_indexed(property) != null:
@@ -120,3 +126,17 @@ func _holds(object: Object, property: NodePath) -> bool:
 
 func _exit_tree() -> void:
 	_sync.clear()
+
+func set_editable(value: bool) -> void:
+	_set_editable(self, value)
+
+static func _set_editable(parent: Node, value: bool) -> void:
+	for child in parent.get_children():
+		if child is BaseButton:
+			(child as BaseButton).disabled = not value
+		elif child is SpinBox:
+			(child as SpinBox).editable = value
+		elif child is LineEdit:
+			(child as LineEdit).editable = value
+		else:
+			_set_editable(child, value)

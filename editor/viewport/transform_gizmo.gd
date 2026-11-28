@@ -113,8 +113,12 @@ class Mode extends Node3D:
 		if not visible:
 			return
 
-		global_position = target.global_position
-		global_basis = _orientation() * Basis.from_scale(Vector3.ONE * _screen_scale())
+		var placed := Transform3D(
+			_orientation() * Basis.from_scale(Vector3.ONE * _screen_scale()),
+			target.global_position)
+
+		if global_transform != placed:
+			global_transform = placed
 
 	# Which handle the mouse is over, or -1.
 	func handle_at(screen_position: Vector2) -> int:
@@ -305,6 +309,8 @@ class Scale extends Mode:
 		for axis in 3:
 			_handle(axis, cube, REACH)
 
+	func _active() -> bool:
+		return super() and target.scalable()
 
 	func _orientation() -> Basis:
 		return _frame if _axis >= 0 else target.global_basis.orthonormalized()
@@ -342,21 +348,24 @@ class Rotate extends Mode:
 	var _mesh := ImmediateMesh.new()
 	var _previous := 0.0
 	var _grabbed := Basis.IDENTITY
+	var _recorded_eye := Vector3.INF
 
 	func _build() -> void:
 		_add_mesh(_mesh)
 
-	# The rings are redrawn every frame, because which part of them shows depends on
-	# where the camera is.
+	# Which part of the rings shows depends on where the camera is.
 	func _process(delta: float) -> void:
 		super(delta)
 
-		if visible:
-			_draw()
+		if not visible:
+			return
 
-	func _draw() -> void:
 		var eye := camera.global_position - target.global_position
 
+		if eye.is_equal_approx(_recorded_eye):
+			return
+
+		_recorded_eye = eye
 		_mesh.clear_surfaces()
 
 		for axis in 3:

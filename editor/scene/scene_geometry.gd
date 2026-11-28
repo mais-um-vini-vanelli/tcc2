@@ -121,11 +121,10 @@ func preview() -> MeshInstance3D:
 	return _preview
 
 func sync_preview(scene: SceneRoot) -> void:
-	_preview_material.cull_mode = (BaseMaterial3D.CULL_DISABLED
-		if scene != null and not scene.backface_cull else BaseMaterial3D.CULL_BACK)
-	_preview_material.no_depth_test = scene != null and not scene.depth_test
+	_preview_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+
 	_preview_material.refraction_enabled = (material.transparency > 0.0
-		and scene != null and scene.refractions)
+		and scene.refractions and scene.max_depth > 0)
 
 	const TEXTURE_FILTER := {
 		SceneRoot.TextureFilter.NEAREST: BaseMaterial3D.TEXTURE_FILTER_NEAREST,
@@ -134,8 +133,7 @@ func sync_preview(scene: SceneRoot) -> void:
 		SceneRoot.TextureFilter.TRILINEAR: BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS,
 	}
 
-	_preview_material.texture_filter = TEXTURE_FILTER[scene.texture_filter if scene != null
-		else SceneRoot.TextureFilter.TRILINEAR]
+	_preview_material.texture_filter = TEXTURE_FILTER[scene.texture_filter]
 
 func _rebuild_preview() -> void:
 	if _preview == null:

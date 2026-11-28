@@ -121,7 +121,15 @@ func _build(node_index: int, parent: SceneObject) -> void:
 
 	var node := _node(gltf, node_name)
 	node.name = node_name
+
+	# Without this the order set in _ready would reinterpret the transform.
+	node.rotation_order = EULER_ORDER_ZYX
 	node.transform = gltf.xform
+
+	if not node.scalable() and not node.scale.is_equal_approx(Vector3.ONE):
+		_warn("%s: the scale of %s was dropped" % [_path, node_name])
+		node.scale = Vector3.ONE
+
 	parent.add_child(node)
 
 	for child in gltf.children:

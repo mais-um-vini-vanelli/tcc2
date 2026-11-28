@@ -36,13 +36,19 @@ func _process(_delta: float) -> void:
 
 	if _mask.size != scene_view.size:
 		_mask.size = scene_view.size
+		(material as ShaderMaterial).set_shader_parameter(&"mask_size", Vector2(_mask.size))
 
-	(material as ShaderMaterial).set_shader_parameter(&"mask_size", Vector2(_mask.size))
-
-	_camera.global_transform = editor_camera.global_transform
-	_camera.keep_aspect = editor_camera.keep_aspect
-	_camera.near = editor_camera.near
-	_camera.far = editor_camera.far
-	_camera.fov = editor_camera.fov
-	_camera.size = editor_camera.size
-	_camera.projection = editor_camera.projection
+	if _camera.global_transform != editor_camera.global_transform:
+		_camera.global_transform = editor_camera.global_transform
+	if _camera.keep_aspect != editor_camera.keep_aspect:
+		_camera.keep_aspect = editor_camera.keep_aspect
+	if _camera.near != editor_camera.near:
+		_camera.near = editor_camera.near
+	if _camera.far != editor_camera.far:
+		_camera.far = editor_camera.far
+	if _camera.fov != editor_camera.fov:
+		_camera.fov = editor_camera.fov
+	if _camera.size != editor_camera.size:
+		_camera.size = editor_camera.size
+	if _camera.projection != editor_camera.projection:
+		_camera.projection = editor_camera.projection

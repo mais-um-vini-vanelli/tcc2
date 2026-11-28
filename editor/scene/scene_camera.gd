@@ -45,6 +45,8 @@ func _init() -> void:
 func _ready() -> void:
 	super()
 
+	set_notify_transform(true)
+
 	_icon = _add_icon(preload("res://icons/camera.svg"))
 
 	_gizmo = MeshInstance3D.new()
@@ -52,6 +54,14 @@ func _ready() -> void:
 	add_child(_gizmo, false, Node.INTERNAL_MODE_FRONT)
 
 	_rebuild_preview()
+	unscale_previews()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED:
+		unscale_previews()
+
+func scalable() -> bool:
+	return false
 
 func model():
 	match kind:
@@ -64,6 +74,9 @@ func set_selected(value: bool) -> void:
 	if _icon != null:
 		_set_icon_selected(_icon, value, ICON_COLOR)
 		_gizmo.material_override = _selected_gizmo_material() if value else null
+
+func sync_preview(_scene: SceneRoot) -> void:
+	_rebuild_preview()
 
 func aspect() -> float:
 	var scene := find_scene()

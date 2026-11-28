@@ -9,9 +9,11 @@ signal gizmo_moved
 signal triangle_reported(lines: Array[String])
 signal bvh_reported(lines: Array[String])
 signal rays_reported(lines: Array[String])
+signal preview_reported(lines: Array[String])
 
 @onready var camera_3d: Camera3D = $SceneView/Camera3D
 @onready var scene_view: SubViewport = $SceneView
+@onready var world_environment: WorldEnvironment = $SceneView/WorldEnvironment
 @onready var outline: SelectionOutline = $"../SelectionOutline"
 
 var _gizmo: TransformGizmo
@@ -51,7 +53,8 @@ func _ready() -> void:
 	_pov = CameraPov.new()
 	_pov.scene_view = scene_view
 	_pov.container = self
-	_pov.editor_camera = camera_3d
+	_pov.environment = world_environment.environment
+	_pov.reported.connect(preview_reported.emit)
 	add_child(_pov)
 
 	_pixels = PixelPicker.new()
@@ -224,7 +227,7 @@ func set_mode(mode: Mode) -> void:
 
 	var pov := mode == Mode.POV or mode == Mode.TRACE_RAY
 
-	_pov.set_active(pov)
+	_pov.set_active(pov, mode == Mode.TRACE_RAY)
 	_picker.set_active(mode == Mode.PICK_TRIANGLE)
 	_steps.set_active(mode == Mode.PICK_TRIANGLE)
 	_pixels.set_active(mode == Mode.TRACE_RAY)
@@ -235,8 +238,11 @@ func set_mode(mode: Mode) -> void:
 	set_target(_target)
 
 func refresh_pov() -> void:
-	if _mode == Mode.POV:
-		_pov.set_active(true)
+	if _pov.is_active():
+		_pov.set_active(true, _mode == Mode.TRACE_RAY)
+
+func sync_preview() -> void:
+	_pov.sync()
 
 func set_target(node: SceneObject) -> void:
 	if node is SceneRoot:

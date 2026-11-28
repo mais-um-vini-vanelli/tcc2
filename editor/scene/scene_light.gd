@@ -2,6 +2,9 @@ class_name SceneLight extends SceneObject
 
 enum Kind {POINT, DIRECTIONAL, SPOT, ENVIRONMENT}
 
+const PREVIEW_RANGE := 100.0
+const PREVIEW_ATTENUATION := 2.0
+
 class Point:
 	var light: SceneLight
 
@@ -31,7 +34,11 @@ class Directional:
 class Spot:
 	var light: SceneLight
 
-	var inner_angle: float = 20.0
+	var inner_angle: float = 20.0:
+		set(value):
+			inner_angle = value
+			light._rebuild_preview()
+
 	var outer_angle: float = 30.0:
 		set(value):
 			outer_angle = value
@@ -84,6 +91,8 @@ func _init() -> void:
 func _ready() -> void:
 	super()
 
+	set_notify_transform(true)
+
 	_icon = _add_icon(preload("res://icons/light.svg"))
 
 	_gizmo = MeshInstance3D.new()
@@ -93,6 +102,13 @@ func _ready() -> void:
 	add_child(_gizmo, false, Node.INTERNAL_MODE_FRONT)
 
 	_rebuild_preview()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED:
+		unscale_previews()
+
+func scalable() -> bool:
+	return false
 
 func model():
 	match kind:
@@ -108,7 +124,7 @@ func model():
 	return point
 
 func sync_preview(scene: SceneRoot) -> void:
-	_shadows = scene == null or scene.shadows
+	_shadows = scene.shadows
 
 	if _preview != null:
 		_preview.shadow_enabled = _shadows
@@ -142,6 +158,7 @@ func _rebuild_preview() -> void:
 	_preview.light_cull_mask = 1
 
 	add_child(_preview, false, Node.INTERNAL_MODE_FRONT)
+	unscale_previews()
 
 func _apply_intensity() -> void:
 	if _preview != null:
@@ -150,17 +167,33 @@ func _apply_intensity() -> void:
 func _light_preview() -> Light3D:
 	match kind:
 		Kind.POINT:
-			return OmniLight3D.new()
+			var omni := OmniLight3D.new()
+			omni.omni_range = PREVIEW_RANGE
+			omni.omni_attenuation = PREVIEW_ATTENUATION
+			return omni
 
 		Kind.DIRECTIONAL:
 			return DirectionalLight3D.new()
 
 		Kind.SPOT:
-			var preview := SpotLight3D.new()
-			preview.spot_angle = spot.outer_angle
-			return preview
+			var cone := SpotLight3D.new()
+			cone.spot_range = PREVIEW_RANGE
+			cone.spot_attenuation = PREVIEW_ATTENUATION
+			cone.spot_angle = spot.outer_angle
+			cone.spot_angle_attenuation = _spot_angle_attenuation()
+			return cone
 
 	return null
+
+func _spot_angle_attenuation() -> float:
+	var outer := 1.0 - cos(deg_to_rad(minf(spot.outer_angle, 89.9)))
+	var inner := 1.0 - cos(deg_to_rad(clampf(spot.inner_angle, 0.0, spot.outer_angle)))
+	var rim := inner / maxf(outer, 1e-4)
+
+	if rim <= 0.0:
+		return 1.0
+
+	return clampf(log(0.1) / log(rim), 1.0, 64.0) if rim < 1.0 else 64.0
 
 func _gizmo_mesh() -> Mesh:
 	match kind:

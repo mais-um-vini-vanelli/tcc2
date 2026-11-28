@@ -1,6 +1,8 @@
 # Picks the property panel for the current selection.
 extends VBoxContainer
 
+signal edited
+
 static var PANELS: Array = [
 	[SceneRoot, preload("res://properties/root_form.tscn")],
 	[SceneLight, preload("res://properties/light_form.tscn")],
@@ -10,6 +12,7 @@ static var PANELS: Array = [
 ]
 
 var _panel: Form
+var _editable := true
 
 func show_node(node: SceneObject) -> void:
 	if _panel != null:
@@ -35,9 +38,17 @@ func show_node(node: SceneObject) -> void:
 		return
 
 	_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_panel.edited.connect(edited.emit)
 	add_child(_panel)
 	_panel.build(node)
+	_panel.set_editable(_editable)
 
 func refresh_values() -> void:
 	if _panel != null:
 		_panel.refresh_values()
+
+func set_editable(value: bool) -> void:
+	_editable = value
+
+	if _panel != null:
+		_panel.set_editable(value)

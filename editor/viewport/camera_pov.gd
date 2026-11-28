@@ -1,90 +1,142 @@
 class_name CameraPov extends Node
 
-const ALL_LAYERS := 0xFFFFF
+signal reported(lines: Array[String])
 
 var scene_view: SubViewport
 var container: SubViewportContainer
-var editor_camera: Camera3D
+var environment: Environment
 
-var _camera: Camera3D
-var _environment: Environment
+var _frame: TextureRect
+var _editor_background: Color
+var _active := false
 
 var _saved := {}
 
+func _ready() -> void:
+	_editor_background = environment.background_color
+
+	container.get_parent().resized.connect(_refit)
+
+	_frame = TextureRect.new()
+	_frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_frame.stretch_mode = TextureRect.STRETCH_SCALE
+	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frame.visible = false
+	scene_view.add_child(_frame)
+
 func is_active() -> bool:
-	return is_instance_valid(_camera)
+	return _active
 
 func render_camera() -> SceneCamera:
 	var cameras := scene_view.find_children("*", "SceneCamera", true, false)
 	return null if cameras.is_empty() else cameras[0]
 
-func set_active(enabled: bool) -> void:
-	var camera := render_camera() if enabled else null
+func set_active(enabled: bool, ray_tracing := false) -> void:
+	_active = enabled and render_camera() != null
 
-	if is_instance_valid(_camera):
-		_camera.get_parent().remove_child(_camera)
-		_camera.queue_free()
+	if not _active:
+		_frame.visible = false
+		_frame.texture = null
 
-	_camera = null
-	_environment = null
-
-	if camera == null:
 		_restore()
-		_pop()
-		editor_camera.current = true
+		sync ()
+
+		var none: Array[String] = []
+		reported.emit(none)
 		return
 
 	_save()
-
-	_camera = Camera3D.new()
-	_camera.cull_mask = (ALL_LAYERS
-		& ~SceneObject.ICONS_LAYER & ~SceneObject.SELECTION_LAYER)
-	_camera.environment = _build_environment()
-	_environment = _camera.environment
-
-	camera.add_child(_camera, false, Node.INTERNAL_MODE_FRONT)
 
 	scene_view.msaa_3d = Viewport.MSAA_DISABLED
 	container.stretch = false
 	container.set_anchors_preset(Control.PRESET_TOP_LEFT)
 
-	_sync()
+	sync ()
+	_render(ray_tracing)
 
-	_camera.current = true
-
-func _process(_delta: float) -> void:
-	if is_active():
-		_sync()
-
-func _sync() -> void:
-	var camera := _camera.get_parent() as SceneCamera
-	var model = camera.model()
-	var near := maxf(model.near, 0.001)
-
-	if camera.kind == SceneCamera.Kind.ORTHOGRAPHIC:
-		_camera.set_orthogonal(model.height, near, model.far)
-	else:
-		_camera.set_perspective(model.fov, near, model.far)
-
+func sync() -> void:
 	var scene := _scene()
 
 	if scene == null:
 		return
 
-	_environment.background_color = _environment_color()
-	_environment.ssr_enabled = scene.reflections
-	_environment.tonemap_exposure = pow(2.0, scene.exposure)
-	_environment.tonemap_mode = (Environment.TONE_MAPPER_REINHARDT
+	_sync_options(scene)
+
+	if _active:
+		_fit(maxi(scene.width, 1), maxi(scene.height, 1))
+
+func _render(ray_tracing: bool) -> void:
+	var scene := _scene()
+
+	if scene == null:
+		return
+
+	var waiting: Array[String] = ["processando..."]
+	reported.emit(waiting)
+
+	# The render blocks everything: let the toast and the pane land first.
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	if not _active:
+		return
+
+	var lines: Array[String] = []
+	var bytes := Write.to_tcc2(scene, lines)
+	var rendered: Dictionary = Tcc2Render.image(bytes, ray_tracing, lines)
+
+	if rendered.is_empty():
+		reported.emit(lines)
+		return
+
+	var width: int = rendered["width"]
+	var height: int = rendered["height"]
+
+	var image := Image.create_from_data(width, height, false,
+		Image.FORMAT_RGB8, rendered["pixels"])
+
+	_frame.size = Vector2(width, height)
+	_frame.texture = ImageTexture.create_from_image(image)
+	_frame.visible = true
+
+	var summary: Array[String] = [
+		"ray tracing" if ray_tracing else "rasterization",
+		"%d x %d" % [width, height],
+	]
+	summary.append_array(lines)
+
+	reported.emit(summary)
+
+func _sync_options(scene: SceneRoot) -> void:
+	for node in scene_view.find_children("*", "SceneObject", true, false):
+		node.sync_preview(scene)
+
+	var ambient := _environment_color()
+
+	environment.background_color = _editor_background
+	environment.ssr_enabled = scene.reflections and scene.max_depth > 0
+
+	environment.tonemap_mode = (Environment.TONE_MAPPER_REINHARDT
 		if scene.tonemap == SceneRoot.Tonemap.REINHARD
 		else Environment.TONE_MAPPER_LINEAR)
+	environment.tonemap_white = 16.0
+	environment.tonemap_exposure = pow(2.0, scene.exposure)
 
-	_push(scene)
+	var energy := maxf(maxf(ambient.r, ambient.g), ambient.b)
 
-	_fit(maxi(scene.width, 1), maxi(scene.height, 1))
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_energy = energy
+	environment.ambient_light_color = (Color(ambient.r / energy,
+		ambient.g / energy, ambient.b / energy) if energy > 0.0 else Color.BLACK)
+
+func _refit() -> void:
+	var scene := _scene()
+
+	if _active and scene != null:
+		_fit(maxi(scene.width, 1), maxi(scene.height, 1))
 
 ## Renders at the output size and scales the result to whichever extent of the
-## pane runs out first. Re-run every frame, so a window resize or an edit to the 
-## output size lands immediately.
+## pane runs out first.
 func _fit(width: int, height: int) -> void:
 	var output := Vector2(width, height)
 	var pane := container.get_parent_area_size()
@@ -96,14 +148,6 @@ func _fit(width: int, height: int) -> void:
 	container.position = ((pane - output * factor) * 0.5).floor()
 	container.texture_filter = (CanvasItem.TEXTURE_FILTER_NEAREST if factor >= 1.0
 		else CanvasItem.TEXTURE_FILTER_LINEAR)
-
-func _push(scene: SceneRoot) -> void:
-	for node in scene_view.find_children("*", "SceneObject", true, false):
-		node.sync_preview(scene)
-
-func _pop() -> void:
-	for node in scene_view.find_children("*", "SceneObject", true, false):
-		node.sync_preview(null)
 
 func _environment_color() -> Color:
 	var r := 0.0
@@ -122,15 +166,6 @@ func _environment_color() -> Color:
 func _scene() -> SceneRoot:
 	var found := scene_view.find_children("*", "SceneRoot", true, false)
 	return null if found.is_empty() else found[0]
-
-func _build_environment() -> Environment:
-	var base: Environment = (scene_view.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
-
-	var copy: Environment = base.duplicate()
-	copy.background_mode = Environment.BG_COLOR
-	copy.tonemap_white = 16.0
-
-	return copy
 
 func _save() -> void:
 	if not _saved.is_empty():

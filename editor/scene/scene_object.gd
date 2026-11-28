@@ -9,6 +9,29 @@ const ICON_SCREEN_HEIGHT := 0.04
 func _ready() -> void:
 	rotation_order = EULER_ORDER_ZYX
 
+func scalable() -> bool:
+	return true
+
+# The basis is built the way Scene::apply_position_and_basis
+# does.
+func unscale_previews() -> void:
+	var forward_world := (global_basis * Vector3.FORWARD).normalized()
+	var right_world := forward_world.cross(global_basis * Vector3.UP).normalized()
+
+	if forward_world.is_zero_approx() or right_world.is_zero_approx():
+		return
+
+	var aligned := Basis(right_world, right_world.cross(forward_world), -forward_world)
+
+	for child in get_children(true):
+		var preview := child as Node3D
+
+		if preview == null or preview is SceneObject:
+			continue
+
+		if not preview.global_basis.is_equal_approx(aligned):
+			preview.global_basis = aligned
+
 func set_selected(_value: bool) -> void:
 	pass
 

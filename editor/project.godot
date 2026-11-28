@@ -13,6 +13,7 @@ config_version=5
 config/name="Editor"
 run/main_scene="uid://cqi7qdnrdfwcf"
 config/features=PackedStringArray("4.6", "Forward Plus")
+run/low_processor_mode=true
 boot_splash/bg_color=Color(0.05882353, 0.07450981, 0.09019608, 1)
 boot_splash/stretch_mode=0
 boot_splash/use_filter=false

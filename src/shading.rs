@@ -107,7 +107,7 @@ fn incident_radiance(point: Vec3, light_instance: &LightInstance) -> (Vec3, Rgb)
     }
 }
 
-/// Blinn-Phong como ele aparece na literatura: kd · albedo · (n · l)  +  ks · (n · h)^shininess
+/// Blinn-Phong normalizado: (kd · albedo  +  ks · (n · h)^shininess) · (n · l)
 fn blinn_phong(n: Vec3, v: Vec3, l: Vec3, m: &MaterialSample) -> Rgb {
     let cos_theta = n.dot(l);
 
@@ -122,7 +122,7 @@ fn blinn_phong(n: Vec3, v: Vec3, l: Vec3, m: &MaterialSample) -> Rgb {
         let kd = (Rgb::WHITE - fresnel)
             * ((1.0 - m.metallic) * (1.0 - m.transparency) / std::f32::consts::PI);
 
-        m.albedo * kd * cos_theta
+        m.albedo * kd
     };
 
     let specular = {
@@ -136,7 +136,7 @@ fn blinn_phong(n: Vec3, v: Vec3, l: Vec3, m: &MaterialSample) -> Rgb {
         ks * ndoth.powf(shininess)
     };
 
-    diffuse + specular
+    (diffuse + specular) * cos_theta
 }
 
 /// A refletância de frente (`f0`): quanto da luz um material devolve como

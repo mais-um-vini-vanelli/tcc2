@@ -81,6 +81,7 @@ func _ready() -> void:
 	sub_viewport_container.scene_object_selected.connect(_on_scene_object_selected)
 	get_window().files_dropped.connect(_on_files_dropped)
 	sub_viewport_container.gizmo_moved.connect(properties.refresh_values)
+	properties.edited.connect(sub_viewport_container.sync_preview)
 
 	camera_pov.toggled.connect(_on_camera_pov_toggled)
 	sub_viewport_container.overlay = overlay
@@ -93,6 +94,7 @@ func _ready() -> void:
 
 	trace_ray.toggled.connect(_on_trace_ray_toggled)
 	sub_viewport_container.rays_reported.connect(_on_rays_reported)
+	sub_viewport_container.preview_reported.connect(_on_preview_reported)
 
 	save_dialog = FileDialog.new()
 	save_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
@@ -141,9 +143,10 @@ func _rebuild() -> void:
 func _on_scene_changed() -> void:
 	if sub_viewport_container.render_camera() == null:
 		camera_pov.button_pressed = false
-	elif camera_pov.button_pressed:
+	else:
 		sub_viewport_container.refresh_pov()
 
+	sub_viewport_container.sync_preview()
 	_refresh_modes()
 
 func _on_selected(node: SceneObject) -> void:
@@ -198,6 +201,10 @@ func _refresh_modes() -> void:
 	trace_ray.disabled = blind
 
 	hierarchy.set_editable(not busy)
+	properties.set_editable(not busy)
+
+func _on_preview_reported(lines: Array[String]) -> void:
+	toast.report("PREVIEW RENDER", lines)
 
 func _on_triangle_reported(lines: Array[String]) -> void:
 	toast.report("PICKED TRIANGLE", lines)

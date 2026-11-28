@@ -164,6 +164,8 @@ impl Tcc2Rays {
             return VarDictionary::new();
         }
 
+        parameters.ray_tracing.acceleration = Acceleration::BvhSah;
+
         let on_ray = |ray_x: u32, ray_y: u32| recording.set((ray_x, ray_y) == (x, y));
         parameters.ray_tracing.on_ray = Some(&on_ray);
 
@@ -508,4 +510,45 @@ impl Tcc2Raster {
 
 fn edge_function(a: Vec2, b: Vec2, p: Vec2) -> f32 {
     (b - a).cross(p - a)
+}
+
+#[derive(GodotClass)]
+#[class(no_init, base = Object)]
+struct Tcc2Render;
+
+#[godot_api]
+impl Tcc2Render {
+    #[func]
+    fn image(
+        bytes: PackedByteArray,
+        ray_tracing: bool,
+        mut errors: Array<GString>,
+    ) -> VarDictionary {
+        let (scene, mut parameters) = match Reader::read(bytes.as_slice()) {
+            Ok(read) => read,
+            Err(error) => {
+                errors.push(&GString::from(&error.to_string()));
+                return VarDictionary::new();
+            }
+        };
+
+        parameters.ray_tracing.acceleration = Acceleration::BvhSah;
+
+        let result = match ray_tracing {
+            true => RayTracer.render(&scene, &parameters),
+            false => Rasterizer.render(&scene, &parameters),
+        };
+
+        let mut pixels = Vec::with_capacity(result.color.pixels().len() * 3);
+
+        for color in result.color.pixels() {
+            pixels.extend_from_slice(&color.to_srgb());
+        }
+
+        vdict! {
+            "width" => result.color.width(),
+            "height" => result.color.height(),
+            "pixels" => &PackedByteArray::from(pixels.as_slice()),
+        }
+    }
 }

@@ -10,6 +10,13 @@ func bind(form: Form, node: SceneObject) -> void:
 	form.bind(%RotationDegreesY, node, ^"rotation_degrees:y")
 	form.bind(%RotationDegreesZ, node, ^"rotation_degrees:z")
 
-	form.bind(%ScaleX, node, ^"scale:x")
-	form.bind(%ScaleY, node, ^"scale:y")
-	form.bind(%ScaleZ, node, ^"scale:z")
+	var scalable := node.scalable()
+
+	%ScaleXRow.visible = scalable
+	%ScaleYRow.visible = scalable
+	%ScaleZRow.visible = scalable
+
+	if scalable:
+		form.bind(%ScaleX, node, ^"scale:x")
+		form.bind(%ScaleY, node, ^"scale:y")
+		form.bind(%ScaleZ, node, ^"scale:z")
