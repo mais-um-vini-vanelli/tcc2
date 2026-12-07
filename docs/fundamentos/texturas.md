@@ -9,10 +9,6 @@ A pirâmide de mipmaps é gerada na construção da textura: o nível 0 primeiro
 cada um dos seguintes com metade dos lados do anterior, até 1×1. Cada texel de um
 nível é a média de um bloco 2×2 do nível anterior.
 
-::: warning 🚧 TODO Alto, estático
-Imagem de pirâmide de mipmaps.
-:::
-
 ## A footprint do pixel
 
 A footprint diz quanto a uv anda quando o pixel anda um passo em `x` (`dx`) e um

@@ -29,3 +29,7 @@ required-features = ["io"]
 [[example]]
 name = "viewer"
 required-features = ["io"]
+
+[[example]]
+name = "usability"
+required-features = ["io"]

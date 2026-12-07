@@ -128,10 +128,6 @@ divide(itens):
 O eixo é escolhido a partir dos centros e o corte é na mediana. Esse método 
 balanceia a **contagem** de itens, não o espaço. 
 
-::: warning 🚧 TODO Alto, estático
-Imagem de caso ruim.
-:::
-
 E os filhos podem se sobrepor. A BVH divide **objetos**, não o espaço: cada item
 está em exatamente uma folha, mas as caixas de dois irmãos podem ocupar a mesma
 região.

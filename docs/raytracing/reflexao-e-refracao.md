@@ -41,10 +41,6 @@ Com a luz de frente (`cos = 1`) sobra `f0`; raspando a superfície (`cos → 0`)
 termo vai a 1, e **todo** material vira espelho. É o efeito que se vê na água de um 
 lago: o mesmo material que reflete 4% de frente reflete quase tudo de lado.
 
-::: warning 🚧 TODO Alto, estático
-Imagem de lago.
-:::
-
 A mesma dupla `f0`/Schlick é usada pelo especular da BRDF em `shading.rs` — o
 peso do raio e a cor do brilho respondem à mesma pergunta física.
 

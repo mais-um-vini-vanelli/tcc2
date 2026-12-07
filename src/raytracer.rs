@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 
 use crate::color::Rgb;
+use crate::geometry::Geometry;
 use crate::math::{Ray, Vec3};
 use crate::parameters::{Acceleration, Parameters};
 use crate::render::{RayKind, RaySegment, RaySegmentHit, RayTracingResult, RenderResult, Renderer};
@@ -276,7 +277,11 @@ impl RayTracer {
 
                 let hit = geometry_instance.primitive.geometry.intersect(ray_local);
 
-                state.ray_tracing.borrow_mut().primitive_tests += 1;
+                state.ray_tracing.borrow_mut().primitive_tests +=
+                    match &geometry_instance.primitive.geometry {
+                        Geometry::Mesh(mesh) => mesh.face_count() as u64,
+                        _ => 1,
+                    };
 
                 if let Some(hit) = hit {
                     if hit.t > t_min && hit.t < t_max {

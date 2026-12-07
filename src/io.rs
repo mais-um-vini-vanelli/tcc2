@@ -151,7 +151,7 @@ pub struct Reader<'a> {
 }
 
 impl Reader<'_> {
-    pub fn read(bytes: &[u8]) -> Result<(Scene, Parameters<'_>), Error> {
+    pub fn read<'a>(bytes: &[u8]) -> Result<(Scene, Parameters<'a>), Error> {
         if bytes.len() < 12 {
             return Err("arquivo menor que o cabeçalho".into());
         }

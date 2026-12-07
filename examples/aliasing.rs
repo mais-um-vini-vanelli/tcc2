@@ -79,6 +79,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         height,
         WindowOptions::default(),
     )?;
+    window.set_target_fps(60);
 
     let mut pixels = vec![0u32; width * height];
     let start = Instant::now();
