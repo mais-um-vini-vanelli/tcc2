@@ -213,9 +213,11 @@ impl RayTracer {
                 RayKind::Refraction,
             );
 
-            // Desconsiderar a luz que foi refletida (fresnel) e a luz que voltou como brilho difuso
-            // (1 - transparency).
-            let factor = (Rgb::WHITE - fresnel) * material_sample.transparency;
+            // Desconsiderar a luz que foi refletida (fresnel), a luz que voltou como brilho
+            // difuso (1 - transparency) e a luz que o metal absorveu (1 - metallic).
+            let factor = (Rgb::WHITE - fresnel)
+                * material_sample.transparency
+                * (1.0 - material_sample.metallic);
             result = result + refraction_color * factor;
         }
 
@@ -354,11 +356,11 @@ impl RayTracer {
                 ..
             } => {
                 let half_height = view_height * 0.5;
-                let origem = camera_instance.position
+                let origin = camera_instance.position
                     + right * (u * half_height * aspect)
                     + up * (v * half_height);
 
-                Ray::new(origem, forward)
+                Ray::new(origin, forward)
             }
         }
     }

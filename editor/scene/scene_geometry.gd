@@ -2,6 +2,8 @@ class_name SceneGeometry extends SceneObject
 
 enum Kind {SPHERE, CUBE, MESH, TRIANGLE}
 
+const TRACE_GLASS := Color(0.68, 0.72, 0.78, 0.3)
+
 class Sphere:
 	var geometry: SceneGeometry
 
@@ -70,6 +72,7 @@ var _preview: MeshInstance3D
 var _preview_material := StandardMaterial3D.new()
 var _mask: MeshInstance3D
 var _is_selected := false
+var _tracing := false
 
 func _init() -> void:
 	sphere.geometry = self
@@ -120,11 +123,15 @@ func set_selected(value: bool) -> void:
 func preview() -> MeshInstance3D:
 	return _preview
 
-func sync_preview(scene: SceneRoot) -> void:
+func sync_preview(scene: SceneRoot, tracing: bool) -> void:
+	if _tracing != tracing:
+		_tracing = tracing
+		_apply_material()
+
 	_preview_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 	_preview_material.refraction_enabled = (material.transparency > 0.0
-		and scene.refractions and scene.max_depth > 0)
+		and scene.refractions and scene.max_depth > 0 and not _tracing)
 
 	const TEXTURE_FILTER := {
 		SceneRoot.TextureFilter.NEAREST: BaseMaterial3D.TEXTURE_FILTER_NEAREST,
@@ -163,9 +170,15 @@ func _set_preview_mesh(mesh: Mesh) -> void:
 	_mask.mesh = mesh
 
 func _apply_material() -> void:
-	if _preview_material != null:
-		var scene := find_scene()
-		material.apply_to(_preview_material, scene.assets if scene != null else null)
+	if _preview_material == null:
+		return
+
+	var scene := find_scene()
+	material.apply_to(_preview_material, scene.assets if scene != null else null)
+
+	if _tracing and material.transparency > 0.0:
+		_preview_material.albedo_texture = null
+		_preview_material.albedo_color = TRACE_GLASS
 
 func _mask_material() -> StandardMaterial3D:
 	var mask := StandardMaterial3D.new()

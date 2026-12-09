@@ -19,6 +19,10 @@ var scene_view: SubViewport
 var _mesh := ImmediateMesh.new()
 var _instance: MeshInstance3D
 var _active := false
+var _traced := {}
+var _warnings: Array[String] = []
+var _pixel_at := Vector2i.ZERO
+var _shadows := true
 
 func _ready() -> void:
 	_instance = MeshInstance3D.new()
@@ -35,12 +39,28 @@ func set_active(value: bool) -> void:
 	_instance.visible = value
 
 	if not value:
+		_traced = {}
 		_mesh.clear_surfaces()
 
 		var none: Array[String] = []
 		reported.emit(none)
 
+func handle(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+
+	if not _active or _traced.is_empty() or key == null or not key.pressed:
+		return false
+
+	if key.keycode != KEY_H:
+		return false
+
+	_shadows = not _shadows
+	_draw()
+
+	return true
+
 func trace(x: int, y: int) -> void:
+	_traced = {}
 	_mesh.clear_surfaces()
 
 	var scene := _scene()
@@ -68,10 +88,22 @@ func trace(x: int, y: int) -> void:
 
 	_instance.global_transform = scene.global_transform
 
-	var reference := _primary_length(traced["primary"])
+	_traced = traced
+	_warnings = lines
+	_pixel_at = Vector2i(x, y)
+
+	_draw()
+
+func _draw() -> void:
+	_mesh.clear_surfaces()
+
+	var reference := _primary_length(_traced["primary"])
 
 	for kind in KIND_COLORS:
-		var rays: Dictionary = traced[kind]
+		if kind == "shadow" and not _shadows:
+			continue
+
+		var rays: Dictionary = _traced[kind]
 
 		var solid: PackedVector3Array = rays["miss"] if kind == "shadow" else rays["hit"]
 		var dotted: PackedVector3Array = rays["hit"] if kind == "shadow" else rays["miss"]
@@ -79,13 +111,14 @@ func trace(x: int, y: int) -> void:
 		_surface(solid, KIND_COLORS[kind])
 		_surface(_dashed(dotted, reference * DASH_LENGTH), KIND_COLORS[kind])
 
-	_surface(_scale_normals(traced["normals"], reference), NORMAL_COLOR)
+	_surface(_scale_normals(_traced["normals"], reference), NORMAL_COLOR)
 
-	var color: Color = traced["color"]
+	var color: Color = _traced["color"]
 
-	var summary: Array[String] = [_pixel(x, y),
-		"color: %.3f, %.3f, %.3f" % [color.r, color.g, color.b]]
-	summary.append_array(lines)
+	var summary: Array[String] = [_pixel(_pixel_at.x, _pixel_at.y),
+		"color: %.3f, %.3f, %.3f" % [color.r, color.g, color.b],
+		"press H to %s the shadow rays" % ("hide" if _shadows else "show")]
+	summary.append_array(_warnings)
 
 	reported.emit(summary)
 

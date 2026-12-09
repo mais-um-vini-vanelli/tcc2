@@ -5,6 +5,7 @@ signal reported(lines: Array[String])
 var scene_view: SubViewport
 var container: SubViewportContainer
 var environment: Environment
+var tracing := false
 
 var _frame: TextureRect
 var _editor_background: Color
@@ -31,7 +32,7 @@ func render_camera() -> SceneCamera:
 	var cameras := scene_view.find_children("*", "SceneCamera", true, false)
 	return null if cameras.is_empty() else cameras[0]
 
-func set_active(enabled: bool, ray_tracing := false) -> void:
+func set_active(enabled: bool) -> void:
 	_active = enabled and render_camera() != null
 
 	if not _active:
@@ -52,7 +53,7 @@ func set_active(enabled: bool, ray_tracing := false) -> void:
 	container.set_anchors_preset(Control.PRESET_TOP_LEFT)
 
 	sync ()
-	_render(ray_tracing)
+	_render(tracing)
 
 func sync() -> void:
 	var scene := _scene()
@@ -109,7 +110,7 @@ func _render(ray_tracing: bool) -> void:
 
 func _sync_options(scene: SceneRoot) -> void:
 	for node in scene_view.find_children("*", "SceneObject", true, false):
-		node.sync_preview(scene)
+		node.sync_preview(scene, tracing)
 
 	var ambient := _environment_color()
 

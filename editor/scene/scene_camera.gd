@@ -75,7 +75,7 @@ func set_selected(value: bool) -> void:
 		_set_icon_selected(_icon, value, ICON_COLOR)
 		_gizmo.material_override = _selected_gizmo_material() if value else null
 
-func sync_preview(_scene: SceneRoot) -> void:
+func sync_preview(_scene: SceneRoot, _tracing: bool) -> void:
 	_rebuild_preview()
 
 func aspect() -> float:

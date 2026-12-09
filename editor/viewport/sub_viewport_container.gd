@@ -141,6 +141,10 @@ func _bvh_input(event: InputEvent, over: bool) -> void:
 	_nav_input(event, over)
 
 func _trace_input(event: InputEvent, over: bool) -> void:
+	if get_viewport().gui_get_focus_owner() == null and _rays.handle(event):
+		get_viewport().set_input_as_handled()
+		return
+
 	if _pixels.is_active():
 		_pixel_input(event, over)
 		return
@@ -227,7 +231,8 @@ func set_mode(mode: Mode) -> void:
 
 	var pov := mode == Mode.POV or mode == Mode.TRACE_RAY
 
-	_pov.set_active(pov, mode == Mode.TRACE_RAY)
+	_pov.tracing = mode == Mode.TRACE_RAY
+	_pov.set_active(pov)
 	_picker.set_active(mode == Mode.PICK_TRIANGLE)
 	_steps.set_active(mode == Mode.PICK_TRIANGLE)
 	_pixels.set_active(mode == Mode.TRACE_RAY)
@@ -239,7 +244,7 @@ func set_mode(mode: Mode) -> void:
 
 func refresh_pov() -> void:
 	if _pov.is_active():
-		_pov.set_active(true, _mode == Mode.TRACE_RAY)
+		_pov.set_active(true)
 
 func sync_preview() -> void:
 	_pov.sync()

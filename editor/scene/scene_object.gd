@@ -35,7 +35,7 @@ func unscale_previews() -> void:
 func set_selected(_value: bool) -> void:
 	pass
 
-func sync_preview(_scene: SceneRoot) -> void:
+func sync_preview(_scene: SceneRoot, _tracing: bool) -> void:
 	pass
 
 func _add_icon(texture: Texture2D) -> Sprite3D:

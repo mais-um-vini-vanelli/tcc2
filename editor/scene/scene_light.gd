@@ -123,7 +123,7 @@ func model():
 
 	return point
 
-func sync_preview(scene: SceneRoot) -> void:
+func sync_preview(scene: SceneRoot, _tracing: bool) -> void:
 	_shadows = scene.shadows
 
 	if _preview != null:
@@ -153,7 +153,7 @@ func _rebuild_preview() -> void:
 		return
 
 	_preview.light_color = mod.color
-	_preview.light_energy = mod.intensity
+	_preview.light_energy = _preview_energy()
 	_preview.shadow_enabled = _shadows
 	_preview.light_cull_mask = 1
 
@@ -162,7 +162,10 @@ func _rebuild_preview() -> void:
 
 func _apply_intensity() -> void:
 	if _preview != null:
-		_preview.light_energy = model().intensity
+		_preview.light_energy = _preview_energy()
+
+func _preview_energy() -> float:
+	return model().intensity / PI
 
 func _light_preview() -> Light3D:
 	match kind:
